@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d1027"><title>Meri AI ❤️</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#512b5d,#1d1027 65%);color:#fff;font-family:system-ui,sans-serif;display:flex;justify-content:center}
+main{width:min(100%,480px);padding:22px 18px 32px;text-align:center}
+h1{font-size:29px;margin:10px 0 4px}p{color:#eadcf0;margin:4px 0 18px}
+.avatar-wrap{position:relative;width:min(82vw,340px);aspect-ratio:1;margin:18px auto;border-radius:28px;overflow:hidden;box-shadow:0 18px 55px #0008;border:2px solid #ffffff30;background:#3b2442}
+.avatar-wrap img{width:100%;height:100%;object-fit:cover}
+.avatar-wrap.talking:after{content:"";position:absolute;left:47%;top:62%;width:30px;height:12px;border-radius:50%;background:#9b314e;animation:mouth .22s infinite alternate;box-shadow:0 0 0 2px #ffffff55}
+@keyframes mouth{to{height:22px;width:25px;transform:translateY(-3px)}}
+.status{min-height:24px;color:#f5c9f0;font-size:14px}
+button{border:0;border-radius:999px;padding:15px 20px;font-size:16px;font-weight:700;color:#27142e;background:#ffd5f3;cursor:pointer;margin:6px;box-shadow:0 5px 18px #0003}
+button.secondary{background:#ffffff20;color:white;border:1px solid #ffffff40}
+button:disabled{opacity:.5}
+#text{width:100%;padding:14px;border-radius:15px;border:1px solid #ffffff45;background:#ffffff12;color:white;font-size:16px;margin-top:12px}
+#text::placeholder{color:#d8c4dc}.chat{min-height:90px;text-align:left;background:#ffffff10;border:1px solid #ffffff20;border-radius:18px;padding:14px;margin-top:15px;white-space:pre-wrap}
+small{display:block;color:#cbb8d1;margin-top:16px;line-height:1.5}
+</style></head>
+<body><main>
+<h1>Meri AI ❤️</h1><p>Tumhari Hindi bolne wali AI dost</p>
+<div class="avatar-wrap" id="avatar"><img src="/avatar.png" alt="Meri AI avatar"></div>
+<div class="status" id="status">Namaste! Baat karne ke liye mic dabao 😊</div>
+<div><button id="listen">🎙️ Baat karo</button><button class="secondary" id="stop">Roko</button></div>
+<form id="form"><input id="text" autocomplete="off" placeholder="Yahan message likho..."><button type="submit">Bhejo ❤️</button></form>
+<div class="chat" id="chat">Meri AI: Hello! Main tumhari baat sun rahi hoon. ❤️</div>
+<small>Mic ke liye browser permission chahiye. Hindi speech recognition ki availability Chrome/Android aur device par depend karti hai. API key server par hi rakhein.</small>
+</main>
+<script>
+const statusEl=document.querySelector('#status'), chat=document.querySelector('#chat'), avatar=document.querySelector('#avatar');
+const form=document.querySelector('#form'), input=document.querySelector('#text');
+let recognition=null, speaking=false;
+function setStatus(s){statusEl.textContent=s}
+function speak(text){
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);u.lang='hi-IN';u.rate=0.96;u.pitch=1.12;
+  const voices=speechSynthesis.getVoices();
+  const hindi=voices.find(v=>v.lang.toLowerCase().startsWith('hi'));
+  if(hindi)u.voice=hindi;
+  u.onstart=()=>{speaking=true;avatar.classList.add('talking');setStatus('Meri AI bol rahi hai… ❤️')};
+  u.onend=()=>{speaking=false;avatar.classList.remove('talking');setStatus('Ab tum bolo 😊')};
+  u.onerror=()=>{speaking=false;avatar.classList.remove('talking');setStatus('Voice playback available nahi hai.')};
+  speechSynthesis.speak(u);
+}
+async function send(message){
+  if(!message.trim())return;
+  chat.textContent='Tum: '+message+'\n\nMeri AI: Soch rahi hoon…';
+  setStatus('Jawab taiyar ho raha hai…');
+  try{
+    const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message})});
+    const data=await r.json();if(!r.ok)throw new Error(data.error||'Server error');
+    chat.textContent='Tum: '+message+'\n\nMeri AI: '+data.reply;speak(data.reply);
+  }catch(e){chat.textContent='Meri AI: '+e.message;setStatus('Connection ya server mein dikkat hai.')}
+}
+form.addEventListener('submit',e=>{e.preventDefault();send(input.value);input.value=''});
+document.querySelector('#listen').addEventListener('click',()=>{
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){setStatus('Is browser mein speech recognition nahi hai. Message type karke bhejo.');return}
+ if(!recognition){recognition=new SR();recognition.lang='hi-IN';recognition.interimResults=false;recognition.maxAlternatives=1;
+ recognition.onstart=()=>setStatus('Sun rahi hoon… bolo! 🎧');
+ recognition.onresult=e=>send(e.results[0][0].transcript);
+ recognition.onerror=e=>setStatus('Mic error: '+e.error);
+ recognition.onend=()=>{if(!speaking)setStatus('Baat karne ke liye mic dabao 😊')};}
+ try{recognition.start()}catch(e){setStatus('Mic pehle se active hai.')}
+});
+document.querySelector('#stop').addEventListener('click',()=>{if(recognition)recognition.stop();speechSynthesis.cancel();avatar.classList.remove('talking');setStatus('Ruk gayi 😊')});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+</script></body></html>
